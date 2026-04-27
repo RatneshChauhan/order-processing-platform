@@ -1,0 +1,36 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: notification-service
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:notification-service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.value.default.type: com.example.notificationservice.dto.OrderStatusEvent
+
+app:
+  kafka:
+    order-status-topic: ${ORDER_STATUS_TOPIC:order-status-events}
+    order-status-dlq-topic: ${ORDER_STATUS_DLQ_TOPIC:order-status-events-dlq}
+    consumer-retry:
+      max-attempts: ${KAFKA_CONSUMER_RETRY_MAX_ATTEMPTS:3}
+      backoff-ms: ${KAFKA_CONSUMER_RETRY_BACKOFF_MS:1000}
+  simulation:
+    fail-on-marker-enabled: ${SIMULATE_FAILURE_ON_MARKER_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
