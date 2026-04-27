@@ -228,3 +228,12 @@ order-processing-platform/
   docker-compose.yml
   README.md
 ```
+## How to Run
+# Clone the repository
+git clone https://github.com/RatneshChauhan/order-processing-platform.git
+
+# Navigate to project directory
+cd order-processing-platform/order-processing-platform
+
+# Start all services
+docker compose up --build
