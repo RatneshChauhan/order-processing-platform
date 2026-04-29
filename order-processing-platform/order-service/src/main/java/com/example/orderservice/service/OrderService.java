@@ -9,9 +9,12 @@ import com.example.orderservice.entity.OutboxEvent;
 import com.example.orderservice.entity.OutboxEventStatus;
 import com.example.orderservice.repository.OrderRepository;
 import com.example.orderservice.repository.OutboxEventRepository;
+import com.example.orderservice.security.AuthenticatedUser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +47,7 @@ public class OrderService {
         order.setCustomerName(request.getCustomerName().trim());
         order.setItemName(request.getItemName().trim());
         order.setQuantity(request.getQuantity());
+        order.setTenantId(currentTenantId());
         order.setStatus(OrderStatus.CREATED);
 
         Order savedOrder = orderRepository.save(order);
@@ -54,7 +58,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(UUID id) {
-        return orderRepository.findById(id)
+        return orderRepository.findByIdAndTenantId(id, currentTenantId())
                 .map(OrderResponse::from)
                 .orElseThrow(() -> new OrderNotFoundException(id));
     }
@@ -66,6 +70,7 @@ public class OrderService {
                 order.getCustomerName(),
                 order.getItemName(),
                 order.getQuantity(),
+                order.getTenantId(),
                 Instant.now()
         );
 
@@ -80,5 +85,13 @@ public class OrderService {
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Failed to serialize order status event", ex);
         }
+    }
+
+    private String currentTenantId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+            return user.tenantId();
+        }
+        throw new IllegalStateException("Authenticated tenant is missing");
     }
 }

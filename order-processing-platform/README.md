@@ -91,6 +91,7 @@ Prerequisites:
 
 - Docker and Docker Compose
 - Optional for non-Docker runs: Java 17, Maven, Node.js 20+
+- Optional for command-line API testing: `jq`
 
 Start the full stack:
 
@@ -118,17 +119,27 @@ docker compose down -v
 
 ## Test Normal Flow
 
+Login first and capture a JWT:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123","tenantId":"tenant-a"}' | jq -r .token)
+```
+
 Create a normal order:
 
 ```bash
 curl -X POST http://localhost:8080/orders \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"customerName":"Ada Lovelace","itemName":"Mechanical Keyboard","quantity":1}'
 ```
 
 Expected result:
 
 - The order is saved in PostgreSQL.
+- The order is stored with tenant `tenant-a`.
 - A row is created in `outbox_events` with status `PENDING`.
 - Within about 5 seconds, the outbox publisher sends the event to Kafka.
 - The outbox row becomes `PUBLISHED`.
@@ -142,6 +153,7 @@ Create an order whose item name contains `FAIL`:
 ```bash
 curl -X POST http://localhost:8080/orders \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"customerName":"Grace Hopper","itemName":"FAIL Keyboard","quantity":1}'
 ```
 
@@ -176,6 +188,7 @@ Create an order while Kafka is stopped:
 ```bash
 curl -X POST http://localhost:8080/orders \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"customerName":"Linus Torvalds","itemName":"Laptop","quantity":1}'
 ```
 
@@ -199,6 +212,45 @@ Check outbox rows:
 docker compose exec postgres psql -U orders_user -d orders_db \
   -c "select id, order_id, status, retry_count, last_error from outbox_events order by created_at desc limit 10;"
 ```
+
+## Security
+
+This prototype includes a minimal JWT login flow for demo purposes. The frontend shows a login screen before the order screen.
+
+Demo credentials:
+
+```text
+username: admin
+password: admin123
+tenantId: tenant-a or tenant-b
+```
+
+Login endpoint:
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123","tenantId":"tenant-a"}'
+```
+
+Security behavior:
+
+- `tenant-a` and `tenant-b` are available in the frontend tenant dropdown.
+- The JWT contains `username`, `tenantId`, and `role`.
+- `POST /orders` and `GET /orders/{id}` require `Authorization: Bearer <token>`.
+- The Order Service saves `tenantId` on each order.
+- `GET /orders/{id}` only returns an order when the JWT tenant matches the order tenant.
+- `POST /auth/login` and `/actuator/health` are public.
+- Notification Service is not JWT-secured in this prototype because it consumes Kafka events, not user HTTP requests.
+
+Production extensions:
+
+- OAuth2/OIDC with an external identity provider
+- Refresh tokens
+- HTTPS/TLS everywhere
+- Secrets management for JWT signing keys
+- Role-based access control
+- Audit logging for security-sensitive actions
 
 ## Observability
 

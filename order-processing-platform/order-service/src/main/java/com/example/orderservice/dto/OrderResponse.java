@@ -11,6 +11,7 @@ public record OrderResponse(
         String customerName,
         String itemName,
         Integer quantity,
+        String tenantId,
         OrderStatus status,
         Instant createdAt,
         Instant updatedAt
@@ -21,6 +22,7 @@ public record OrderResponse(
                 order.getCustomerName(),
                 order.getItemName(),
                 order.getQuantity(),
+                order.getTenantId(),
                 order.getStatus(),
                 order.getCreatedAt(),
                 order.getUpdatedAt()

@@ -9,6 +9,7 @@ public record OrderStatusEvent(
         String customerName,
         String itemName,
         Integer quantity,
+        String tenantId,
         Instant occurredAt
 ) {
 }

@@ -28,6 +28,9 @@ public class Order {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Column
+    private String tenantId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
@@ -86,6 +89,14 @@ public class Order {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 
     public OrderStatus getStatus() {
